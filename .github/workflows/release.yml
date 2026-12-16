@@ -1,0 +1,98 @@
+name: Build, Test and Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Vet, Test and Helm Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+      - name: Run go vet and unit tests
+        run: |
+          go vet ./...
+          GOOS=windows GOARCH=amd64 go vet ./cmd/remediator-agent
+          go test -count=1 ./...
+      - name: Lint Helm chart
+        run: helm lint charts/remediator-agent --set agent.token=lint-placeholder
+
+  build:
+    name: Build Linux and Windows Binaries
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+      - name: Build binaries
+        run: |
+          mkdir -p dist
+          go run github.com/akavel/rsrc@v0.10.2 -arch amd64 \
+            -ico cmd/remediator-agent/icon.ico \
+            -o cmd/remediator-agent/rsrc_windows_amd64.syso
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+            -o dist/remediator-agent-windows-amd64.exe ./cmd/remediator-agent
+          rm -f cmd/remediator-agent/rsrc_windows_amd64.syso
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+            -o dist/remediator-agent-linux-amd64 ./cmd/remediator-agent
+          (cd dist && sha256sum remediator-agent-windows-amd64.exe remediator-agent-linux-amd64 > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-binaries
+          path: dist/
+
+  sign-windows:
+    name: Sign Windows Binary (SignPath)
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORG_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-binaries
+          path: dist
+      - name: Submit signing request to SignPath
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'remediator-agent' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-windows
+          path: signed/
+
+  release:
+    name: Publish GitHub Release
+    needs: [build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-binaries
+          path: dist
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/remediator-agent-windows-amd64.exe
+            dist/remediator-agent-linux-amd64
+            dist/SHA256SUMS.txt

@@ -1,0 +1,30 @@
+image:
+  repository: erikhudson/remediator
+  tag: ""
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+agent:
+  coordinatorUrl: "https://remediator.kubepriority.com.br"
+  # Lista de namespaces monitorados (somente leitura)
+  namespaces:
+    - default
+  # Prefira referenciar um Secret ja existente contendo AGENT_TOKEN
+  existingSecret: ""
+  # Opcional: usado apenas quando existingSecret estiver vazio
+  token: ""
+
+tls:
+  # Secret opcional com ca.crt, tls.crt e tls.key para CA privada ou mTLS
+  existingSecret: ""
+  caKey: ca.crt
+  certKey: ""
+  keyKey: ""
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 48Mi
+  limits:
+    cpu: 200m
+    memory: 192Mi

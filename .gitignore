@@ -1,0 +1,7 @@
+*.exe
+*.syso
+*.gz
+/bin/
+/dist/
+.env
+agent.env
