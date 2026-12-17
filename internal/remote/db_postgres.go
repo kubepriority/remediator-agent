@@ -37,6 +37,9 @@ func (a *Agent) executeDB(ctx context.Context, t Task) (bool, map[string]any) {
 	if inst == nil {
 		return false, map[string]any{"error": "instancia de banco nao encontrada em conf.d"}
 	}
+	if t.Operation == "db_slow_queries" {
+		return querySlowQueries(ctx, *inst)
+	}
 	switch inst.Engine {
 	case "postgres":
 		return queryPostgresHealth(ctx, *inst)

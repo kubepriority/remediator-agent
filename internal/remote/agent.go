@@ -176,7 +176,7 @@ func (a *Agent) resolveNamespace(args map[string]any) (string, bool) {
 
 // Executa apenas consultas tipadas de leitura no escopo autorizado do agente.
 func (a *Agent) Execute(ctx context.Context, t Task) (bool, map[string]any) {
-	if t.Operation == "db_instances" || t.Operation == "db_health" {
+	if t.Operation == "db_instances" || t.Operation == "db_health" || t.Operation == "db_slow_queries" {
 		return a.executeDB(ctx, t)
 	}
 	if a.TargetType == "vm" {
