@@ -33,6 +33,10 @@ type Agent struct {
 	Token             string
 	TargetType        string
 	Namespace         string
+	Tenant            string
+	Env               string
+	Cluster           string
+	Tags              map[string]string
 	AllowedMounts     []string
 	DBInstances       []DBInstance
 	Version           string
@@ -40,6 +44,28 @@ type Agent struct {
 	PollInterval      time.Duration
 	HTTP              *http.Client
 	Kube              dynamic.Interface
+}
+
+// ParseTags converte uma string "chave=valor,equipe=sre" em mapa de tags.
+func ParseTags(raw string) map[string]string {
+	out := map[string]string{}
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		kv := strings.SplitN(part, "=", 2)
+		k := strings.ToLower(strings.TrimSpace(kv[0]))
+		if k == "" {
+			continue
+		}
+		v := ""
+		if len(kv) == 2 {
+			v = strings.TrimSpace(kv[1])
+		}
+		out[k] = v
+	}
+	return out
 }
 
 func (a *Agent) client() *http.Client {
@@ -131,6 +157,18 @@ func (a *Agent) Heartbeat(ctx context.Context) error {
 	payload := map[string]any{
 		"version":      a.Version,
 		"integrations": integrations,
+	}
+	if a.Tenant != "" {
+		payload["tenant"] = a.Tenant
+	}
+	if a.Env != "" {
+		payload["env"] = a.Env
+	}
+	if a.Cluster != "" {
+		payload["cluster"] = a.Cluster
+	}
+	if len(a.Tags) > 0 {
+		payload["tags"] = a.Tags
 	}
 	return a.doJSON(ctx, http.MethodPost, "/agent/heartbeat", payload, nil)
 }

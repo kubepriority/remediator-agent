@@ -38,6 +38,22 @@ spec:
               value: "kubernetes"
             - name: AGENT_NAMESPACE
               value: {{ join "," .Values.agent.namespaces | quote }}
+            {{- if .Values.agent.tenant }}
+            - name: AGENT_TENANT
+              value: {{ .Values.agent.tenant | quote }}
+            {{- end }}
+            {{- if .Values.agent.env }}
+            - name: AGENT_ENV
+              value: {{ .Values.agent.env | quote }}
+            {{- end }}
+            {{- if .Values.agent.cluster }}
+            - name: AGENT_CLUSTER
+              value: {{ .Values.agent.cluster | quote }}
+            {{- end }}
+            {{- if .Values.agent.tags }}
+            - name: AGENT_TAGS
+              value: {{ .Values.agent.tags | quote }}
+            {{- end }}
             - name: AGENT_TOKEN
               valueFrom:
                 secretKeyRef:

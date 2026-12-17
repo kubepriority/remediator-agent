@@ -6,6 +6,11 @@ image:
 
 agent:
   coordinatorUrl: "https://remediator.kubepriority.com.br"
+  # Identificacao multi-tenant e tags opcionais (chave=valor,chave2=valor2)
+  tenant: ""
+  env: ""
+  cluster: ""
+  tags: ""
   # Lista de namespaces monitorados (somente leitura)
   namespaces:
     - default
